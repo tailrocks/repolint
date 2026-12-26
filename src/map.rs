@@ -432,7 +432,7 @@ fn manifest_description(path: &Path) -> Option<String> {
     let cargo = path.join("Cargo.toml");
     if cargo.is_file()
         && let Ok(source) = fs::read_to_string(cargo)
-        && let Ok(value) = source.parse::<toml::Value>()
+        && let Ok(value) = toml::from_str::<toml::Table>(&source)
         && let Some(description) = value
             .get("package")
             .and_then(|package| package.get("description"))

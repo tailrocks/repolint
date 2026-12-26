@@ -24,13 +24,18 @@ fn write(path: &std::path::Path, contents: &str) {
 fn map_write_then_check_is_clean() {
     let root = fixture("map");
     fs::create_dir(root.join("src")).expect("fixture source directory can be created");
+    fs::create_dir_all(root.join("crates/example")).expect("fixture crate can be created");
+    write(
+        &root.join("crates/example/Cargo.toml"),
+        "[package]\nname = \"example\"\ndescription = \"Example crate from Cargo metadata\"\n",
+    );
     write(
         &root.join("README.md"),
         "# Fixture\n\nA repository used to test map generation.\n\n## Run\n",
     );
     write(
         &root.join("repolint.toml"),
-        "[repo]\ntier = \"workspace\"\nkind = \"app\"\nvisibility = \"private\"\nresearch = false\n\n[map.dirs]\nsrc = \"Source code\"\n",
+        "[repo]\ntier = \"workspace\"\nkind = \"app\"\nvisibility = \"private\"\nresearch = false\n\n[map.dirs]\nsrc = \"Source code\"\ncrates = \"Workspace crates\"\n",
     );
 
     let map = Command::new(env!("CARGO_BIN_EXE_repolint"))
@@ -43,19 +48,21 @@ fn map_write_then_check_is_clean() {
         "map failed: {}",
         String::from_utf8_lossy(&map.stderr)
     );
+    let readme = fs::read_to_string(root.join("README.md")).expect("generated README can be read");
 
     let check = Command::new(env!("CARGO_BIN_EXE_repolint"))
         .current_dir(&root)
         .arg("check")
         .output()
         .expect("check command starts");
+    fs::remove_dir_all(root).expect("fixture cleanup");
+    assert!(readme.contains("| Example crate from Cargo metadata |"));
     assert!(
         check.status.success(),
         "check failed: {}",
         String::from_utf8_lossy(&check.stdout)
     );
     assert!(String::from_utf8_lossy(&check.stdout).contains("clean"));
-    fs::remove_dir_all(root).expect("fixture cleanup");
 }
 
 #[test]
